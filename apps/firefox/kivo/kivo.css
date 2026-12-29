@@ -211,6 +211,26 @@
   margin-inline-start: calc(-1 * var(--kivo-radius));
 }
 
+/* النافذة اللي مش active: Firefox بيبهّت شريط التابات كله (opacity)، فالتاب المختار كان بيتخلط بالهيدر اللي وراه
+ * ويبان بلون غير شريط الأدوات. زي Chrome: التاب المختار بيفضل بلون شريط الأدوات، والكلام والأيقونات هما اللي بيبهتوا. */
+:root[kivo-theme] .browser-titlebar:-moz-window-inactive {
+  opacity: 1 !important;
+
+  :is(.tab-content, .toolbarbutton-1, .titlebar-buttonbox-container, #menubar-items, #kivo-workspaces-button) {
+    opacity: var(--inactive-titlebar-opacity);
+  }
+}
+
+/* شريط القوايم اللي Alt بيظهّره: Firefox بيخليه بارتفاع شريط التابات (46px) عشان أزرار النافذة ماتتحركش، فكان صف
+ * فاضي تقريبًا فوق التابات. بارتفاع شريط عنوان Windows العادي، والقوايم في نصه. */
+:root[kivo-theme][customtitlebar] #navigator-toolbox:not([tabs-hidden]) > #toolbar-menubar[autohide] {
+  min-height: 32px;
+}
+
+:root[kivo-theme] #menubar-items {
+  justify-content: center;
+}
+
 /* خط الثيم في عناوين التابات، زي صفحات Kivo. شريط العنوان بيفضل بخط Windows عشان الـ URL يتقري بسهولة. */
 :root[kivo-theme] .tab-label {
   font-family: var(--kivo-font);

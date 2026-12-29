@@ -134,7 +134,7 @@ function letterIcon(name) {
   const color = LETTER_COLORS[[...name].reduce((sum, c) => sum + c.codePointAt(0), 0) % LETTER_COLORS.length];
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="${color}"/>` +
-    `<text x="8" y="11.6" font-family="Segoe UI, sans-serif" font-size="10" font-weight="600" text-anchor="middle" fill="#fff">${escaped}</text></svg>`;
+    `<text x="8" y="11.6" font-family="Segoe UI, system-ui, sans-serif" font-size="10" font-weight="600" text-anchor="middle" fill="#fff">${escaped}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 

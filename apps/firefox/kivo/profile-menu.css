@@ -61,7 +61,7 @@
   gap: 8px;
   width: 320px;
   padding: 12px;
-  font-family: var(--kivo-font, "Segoe UI"), sans-serif;
+  font-family: var(--kivo-font, "Segoe UI"), system-ui, sans-serif;
   font-size: 13px;
 
   button {
@@ -243,6 +243,49 @@
   text-overflow: ellipsis;
 }
 
+/* حالة الـ sync تحت الإيميل: علامة صح لما يخلص، وتحذير لو ماتمّش، والأيقونة الكبيرة بتلف وهو شغال. */
+.kivo-pm .kivo-pm-sync-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 12px;
+
+  &[state="syncing"],
+  &[state="idle"] {
+    opacity: 0.75;
+  }
+
+  &:is([state="ok"], [state="problem"])::before {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background: url("chrome://global/skin/icons/check.svg") center / 14px no-repeat;
+    -moz-context-properties: fill;
+    fill: #2da44e;
+  }
+
+  &[state="problem"]::before {
+    background-image: url("chrome://global/skin/icons/warning.svg");
+    fill: #e8a020;
+  }
+}
+
+@keyframes kivo-pm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.kivo-pm .kivo-pm-sync[syncing] .kivo-pm-sync-icon {
+  animation: kivo-pm-spin 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 .kivo-pm .kivo-pm-sync-now {
   margin-top: 8px;
   padding: 6px 14px;
@@ -253,12 +296,17 @@
   font-size: 12px;
   font-weight: 600;
 
-  &:hover {
+  &:hover:not([aria-disabled="true"]) {
     background: color-mix(in srgb, var(--kivo-accent, AccentColor) 85%, black);
   }
 
-  &:disabled {
+  &[aria-disabled="true"] {
     opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--kivo-accent, AccentColor);
+    outline-offset: 2px;
   }
 }
 

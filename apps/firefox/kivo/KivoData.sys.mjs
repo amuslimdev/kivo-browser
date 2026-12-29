@@ -18,6 +18,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   SelectableProfileService: "resource:///modules/profiles/SelectableProfileService.sys.mjs",
   SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
+  KivoPlay: "moz-src:///browser/components/kivo/KivoPlay.sys.mjs",
   KivoWorkspaces: "moz-src:///browser/components/kivo/KivoWorkspaces.sys.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
@@ -32,6 +33,7 @@ const SITES = ["theme", "light", "dark"];
 const FONTS = ["baloo", "playpen", "readex", "cairo", "alexandria", "rubik", "changa", "messiri", "handjet"];
 const OLD_FONTS = { classic: "readex", playful: "baloo", handwritten: "playpen", bold: "changa", techy: "handjet" };
 const CORNERS = ["soft", "round", "bubbly"];
+const LOOKS = ["classic", "house", "poster", "gadgets"];
 const SCENES = ["sky", "space", "ocean", "candy", "jungle", "neon", "aurora"];
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const PRESET = /^[a-z0-9-]{1,32}$/;
@@ -93,7 +95,7 @@ export function cleanTheme(raw, strict = true) {
   if (!isObject(raw)) {
     throw new Error("Not a Kivo theme");
   }
-  checkKeys(raw, ["version", "preset", "mode", "accent", "font", "corners", "background", "start", "sites", "header", "home"], strict);
+  checkKeys(raw, ["version", "preset", "mode", "accent", "font", "corners", "background", "start", "sites", "header", "look", "home"], strict);
   if (raw.version !== 1) {
     throw new Error(`Unsupported theme version ${raw.version}`);
   }
@@ -113,6 +115,10 @@ export function cleanTheme(raw, strict = true) {
   }
   if (raw.header !== undefined && raw.header !== null && !isColor(raw.header)) {
     throw new Error("The top bar must be a #rrggbb color");
+  }
+  // شكل الـ widgets. اللي متخزن من نسخة أحدث بشكل مانعرفوش بيرجع classic، من غير ما الثيم كله يترفض.
+  if (strict && raw.look !== undefined && raw.look !== null && !LOOKS.includes(raw.look)) {
+    throw new Error("Unknown look for widgets");
   }
   if (!isObject(raw.start)) {
     throw new Error("Missing start page widgets");
@@ -139,6 +145,9 @@ export function cleanTheme(raw, strict = true) {
   };
   if (raw.header) {
     theme.header = raw.header.toLowerCase();
+  }
+  if (LOOKS.includes(raw.look) && raw.look !== "classic") {
+    theme.look = raw.look;
   }
 
   if (raw.home !== undefined && raw.home !== null) {
@@ -235,6 +244,9 @@ const TASK = /^\[[ x]\] [^\r\n]{1,200}$/;
 const tasks = value => typeof value === "string" && value.length <= 10_500 && (value === "" || (value.split("\n").length <= 50 && value.split("\n").every(line => TASK.test(line))));
 const CURRENCY = /^[A-Z]{3}$/;
 const currency = value => typeof value === "string" && CURRENCY.test(value);
+/** تاريخ موجود فعلًا بالشكل ده: 2027-03-19. */
+const isoDate = value => typeof value === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T12:00:00Z`).toJSON()?.slice(0, 10) === value;
+const day = int(0, 99_991_231);
 const feedUrl = value => typeof value === "string" && value.length <= 500 && webUrl(value) !== null;
 
 /** عنوان http أو https من غير اسم ولا باسورد جواه، أو null. */
@@ -306,6 +318,15 @@ const WIDGET_TYPES = {
   hello: {},
   shortcuts: { source: oneOf("favorites", "top"), showTitle: bool, firefox: bool },
   buddy: {},
+  // الألبوم والكراسة وسبورة العيلة وصورة الفضا بياناتهم في KivoPlay، مش هنا.
+  album: {},
+  family: {},
+  puzzle: { lang: oneOf("ar", "en"), day, done: bool, tries: int(0, 1000), hint: bool, solved: int(0, 100_000) },
+  countdown: { title: text(40), date: isoDate, yearly: bool, icon: oneOf("cake", "plane", "moon", "book", "gift", "ball", "star") },
+  typing: { lang: oneOf("en", "ar"), day, today: int(0, 400), before: int(0, 400), best: int(0, 400), races: int(0, 100_000) },
+  sketch: {},
+  word: { day, quiz: oneOf("right", "wrong"), learned: int(0, 100_000) },
+  space: {},
 };
 
 // شكل أي widget، زي PresentationFields.
@@ -445,9 +466,9 @@ async function deleteHomePreset(id) {
 
 // ---------- الـ profile ----------
 
-/** اسم حساب Windows بحرف كبير في الأول، اسم أول profile. */
+/** اسم حساب Windows (أو الماك) بحرف كبير في الأول، اسم أول profile. */
 export function windowsUserName() {
-  const name = Services.env.get("USERNAME") || "";
+  const name = Services.env.get("USERNAME") || Services.env.get("USER") || "";
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
@@ -1501,6 +1522,19 @@ export async function handle(message, browser) {
       return ratesGet(payload);
     case "feed.get":
       return feedGet(payload);
+    case "play.get":
+    case "play.openPack":
+    case "sketch.list":
+    case "sketch.save":
+    case "sketch.delete":
+    case "family.list":
+    case "family.post":
+    case "family.heart":
+    case "family.delete":
+    case "family.solves":
+    case "family.solved":
+    case "space.get":
+      return lazy.KivoPlay.handle(type, payload, readProfile);
     case "page.open": {
       // صفحة Kivo من صفحة Kivo (مثلًا "Show in History")، أو صفحة المتصفح دي بس.
       const pages = { history: "history.html", downloads: "downloads.html", clearData: "about:preferences#privacy" };

@@ -42,6 +42,14 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 let data = { version: 1, workspaces: [] };
 let loaded = null;
+// الـ sync (KivoSyncData) ممكن يبدأ قبل init هنا (ترتيب الـ category مش مضمون)، فبيستنى ready.
+let markInitialized;
+const initialized = new Promise(resolve => (markInitialized = resolve));
+
+async function ready() {
+  await initialized;
+  await loaded;
+}
 let quitting = false;
 let saveTask = null;
 // وقت الـ session اللي Firefox رجّعه بعد crash (lastUpdate)، و null لو Kivo اتقفل عادي.
@@ -342,6 +350,61 @@ async function update(id, { name, color } = {}) {
   refreshAll();
   // المعاينة كانت لوّنت النافذة باللون ده، فالصفحات بتقرا تاني هنا بالاسم واللون اللي اتحفظوا.
   const win = windowOf(id);
+  if (win) {
+    Services.obs.notifyObservers(win, "kivo-pages-refresh");
+  }
+}
+
+/**
+ * workspace جاية من جهاز تاني (KivoSyncData): بتتضاف في مكانها بالترتيب (created)، أو اسمها ولونها وتاباتها بيتغيروا.
+ * window: حالة session store، أو null لو مالهاش تابات. لو نافذتها مفتوحة هنا، التابات بتتبدل بس لو مختلفة
+ * (sameAsLive بيقارن بحالة النافذة).
+ */
+async function applyRemote({ id, name, color, created, window }, sameAsLive = () => false) {
+  await ready();
+  const label = trimName(name);
+  if (!ID.test(id ?? "") || !label) {
+    throw new Error("Not a workspace");
+  }
+  let ws = find(id);
+  if (!ws) {
+    if (data.workspaces.length >= MAX_WORKSPACES) {
+      throw new Error("Too many workspaces");
+    }
+    ws = {
+      id,
+      name: label,
+      color: HEX.test(color ?? "") ? color.toLowerCase() : COLORS[data.workspaces.length % COLORS.length],
+      created: Number.isSafeInteger(created) ? created : Date.now(),
+      used: Date.now(),
+      saved: 0,
+      open: false,
+      tabs: 0,
+      window: null,
+    };
+    const at = data.workspaces.findIndex(other => other.created > ws.created);
+    data.workspaces.splice(at < 0 ? data.workspaces.length : at, 0, ws);
+  } else {
+    ws.name = label;
+    if (HEX.test(color ?? "")) {
+      ws.color = color.toLowerCase();
+    }
+  }
+  const win = windowOf(id);
+  if (window?.tabs?.length) {
+    if (win) {
+      let live = null;
+      try {
+        live = lazy.SessionStore.getWindowState(win).windows[0];
+      } catch {}
+      if (!sameAsLive(live)) {
+        lazy.SessionStore.setWindowState(win, { windows: [window] }, true);
+      }
+    }
+    store(ws, window);
+  }
+  scheduleSave();
+  refreshAll();
   if (win) {
     Services.obs.notifyObservers(win, "kivo-pages-refresh");
   }
@@ -819,6 +882,7 @@ export const KivoWorkspaces = {
   /** category browser-before-ui-startup. */
   init() {
     loaded = load();
+    markInitialized();
     registerCommandLine();
     // قبل ما النوافذ ترجع، ومن غير ما نستنى: SessionStartup بيمسح الـ state بعد ما الـ session يرجع.
     lazy.SessionStartup.onceInitialized.then(() => {
@@ -830,6 +894,8 @@ export const KivoWorkspaces = {
     captureTask = new lazy.DeferredTask(async () => {
       await captureAll();
       scheduleSave();
+      // الـ sync (KivoSyncData) بيشوف لو التابات اتغيرت.
+      Services.obs.notifyObservers(null, "kivo-workspaces-saved");
     }, 3000);
     lazy.AsyncShutdown.profileBeforeChange.addBlocker("Kivo: save workspaces", async () => {
       await loaded;
@@ -863,6 +929,22 @@ export const KivoWorkspaces = {
     await loaded;
     await captureAll();
     await write();
+  },
+
+  /** للـ sync: كل workspace بآخر حالة لنافذتها (session store). */
+  async snapshot() {
+    await ready();
+    await captureAll();
+    return data.workspaces.map(({ id, name, color, created, window }) => ({ id, name, color, created, window }));
+  },
+
+  applyRemote,
+
+  async removeRemote(id) {
+    await ready();
+    if (find(id)) {
+      await remove(id);
+    }
   },
 
   open,

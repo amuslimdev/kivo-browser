@@ -133,6 +133,11 @@ export function openDefaultApps() {
 }
 
 function hookShellService() {
+  // على الماك Kivo ليه bundle id بتاعه (org.mozilla.kivo)، و ShellService بتاع Firefox بيعرفه ويغيّره بنفسه
+  // (macOS بيسأل المستخدم). الـ registry ده بتاع Windows بس.
+  if (Services.appinfo.OS !== "WINNT") {
+    return;
+  }
   const shell = lazy.ShellService;
   shell.isDefaultBrowser = () => isDefaultBrowser();
   shell.setDefaultBrowser = async () => openDefaultApps();
@@ -445,7 +450,9 @@ async function showUpdateNotice(win) {
     return;
   }
   await box.appendNotification(NOTICE, {
-    label: `Firefox ${latest} is out with security fixes, and Kivo is still on ${Services.appinfo.version}. Time to update Kivo (tools\\update.ps1).`,
+    label: `Firefox ${latest} is out with security fixes, and Kivo is still on ${Services.appinfo.version}. Time to update Kivo (${
+      Services.appinfo.OS === "WINNT" ? "tools\\update.ps1" : "tools/mac/update.sh"
+    }).`,
     priority: box.PRIORITY_INFO_HIGH,
     eventCallback(event) {
       // اتقفل بالـ X: مايرجعش لحد نسخة أحدث.
@@ -483,7 +490,8 @@ async function checkRelease(url) {
 }
 
 export async function checkForUpdate() {
-  const url = Services.prefs.getStringPref(URL_PREF, "");
+  // الـ releases لـ Windows بس (zip و Kivo.exe بيركّب). الماك بيتبني على الجهاز، فبياخد تنبيه Firefox الأحدث.
+  const url = Services.appinfo.OS === "WINNT" ? Services.prefs.getStringPref(URL_PREF, "") : "";
   if (url) {
     return checkRelease(url);
   }

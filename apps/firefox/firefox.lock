@@ -1,6 +1,6 @@
 {
   "repo": "https://github.com/mozilla-firefox/firefox",
   "branch": "release",
-  "revision": "33d569888c777e03a147c8318550602589eca55d",
-  "version": "161.0.1"
+  "revision": "240969af5975604545e2a230c17bcb3868808f45",
+  "version": "162.0.2"
 }

@@ -1,0 +1,16 @@
+diff --git a/services/sync/modules/service.sys.mjs b/services/sync/modules/service.sys.mjs
+index 39b8526ae0..eb887a5eac 100644
+--- a/services/sync/modules/service.sys.mjs
++++ b/services/sync/modules/service.sys.mjs
+@@ -110,6 +110,11 @@ function getEngineModules() {
+     whenTrue: "ExtensionStorageEngineKinto",
+     whenFalse: "ExtensionStorageEngineBridge",
+   };
++  // Kivo: the look, Kivo Home and workspaces of every profile (browser/components/kivo/KivoSync.sys.mjs).
++  result.Kivo = {
++    module: "moz-src:///browser/components/kivo/KivoSync.sys.mjs",
++    symbol: "KivoEngine",
++  };
+   return result;
+ }
+ 

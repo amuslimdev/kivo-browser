@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // مرحلة "Kivo يومي" (docs/FIREFOX.md)، headless: Kivo.exe بيوصّل لينكات البرامج التانية صح، و "Make default" بتاع
-// Kivo، وتنبيه التحديث، والفيديو المحمي (Widevine)، والـ Sync الاختياري.
+// Kivo، وشريط القوايم (Alt) والنافذة اللي مش active، وتنبيه التحديث، والفيديو المحمي (Widevine)، والـ Sync الاختياري.
 //
 // node apps/firefox/tools/daily-check.mjs --kivo <Kivo.exe المتغلف> --out <فولدر>
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -79,6 +79,77 @@ try {
   check('settings ask Windows itself whether Kivo is the default', shell.same, shell);
   check('"Make Default" opens Kivo in Windows Default apps', shell.set && shell.asDefault, shell);
   check('no "make Kivo default" bar at startup', shell.startupCheck === false, shell.startupCheck);
+
+  // Alt بيظهّر شريط File/Edit/View زي Firefox، بس بارتفاع شريط عنوان Windows (32px) والقوايم في نصه، مش بارتفاع
+  // شريط التابات (kivo.css). ضغطات كيبورد حقيقية (TextInputProcessor)، لأن Firefox بيتجاهل الـ events اللي مش trusted.
+  const alt = JSON.parse(
+    await kivo.evaluate(`(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      gBrowser.selectedBrowser.focus();
+      const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+      tip.beginInputTransactionForTests(window);
+      const press = (key, code, keyCode, up = true) => {
+        tip.keydown(new KeyboardEvent("", { key, code, keyCode }));
+        if (up) tip.keyup(new KeyboardEvent("", { key, code, keyCode }));
+      };
+      const release = (key, code, keyCode) => tip.keyup(new KeyboardEvent("", { key, code, keyCode }));
+      const bar = document.getElementById("toolbar-menubar");
+      const shown = () => !bar.hasAttribute("inactive") && bar.getBoundingClientRect().height > 0;
+
+      press("Alt", "AltLeft", KeyEvent.DOM_VK_ALT);
+      await wait(300);
+      const altAlone = shown();
+      const box = bar.getBoundingClientRect();
+      const menu = document.getElementById("file-menu").getBoundingClientRect();
+      const height = Math.round(box.height);
+      const centered = Math.abs(menu.top - box.top - (box.bottom - menu.bottom)) <= 2;
+      press("Escape", "Escape", KeyEvent.DOM_VK_ESCAPE);
+      await wait(300);
+
+      const file = document.getElementById("file-menu").menupopup;
+      const opened = new Promise(r => file.addEventListener("popupshown", () => r(true), { once: true }));
+      press("Alt", "AltLeft", KeyEvent.DOM_VK_ALT, false);
+      press("f", "KeyF", KeyEvent.DOM_VK_F);
+      release("Alt", "AltLeft", KeyEvent.DOM_VK_ALT);
+      const altF = await Promise.race([opened, wait(1500).then(() => false)]);
+      file.hidePopup();
+      await wait(300);
+
+      if (shown()) {
+        press("Escape", "Escape", KeyEvent.DOM_VK_ESCAPE);
+      }
+      return JSON.stringify({ altAlone, height, centered, altF });
+    })()`)
+  );
+  check('Alt shows the menu bar, one Windows title bar high (32px), menus in the middle', alt.altAlone && alt.height === 32 && alt.centered, alt);
+  check('Alt+F opens the File menu', alt.altF, alt);
+
+  // نافذة مش active (نافذة تانية خدت الـ focus): Firefox كان بيبهّت شريط التابات كله، فالتاب المختار كان بيتخلط
+  // بالهيدر. لازم يفضل بلون شريط الأدوات زي Chrome.
+  const inactive = JSON.parse(
+    await kivo.evaluate(`(async () => {
+      const other = OpenBrowserWindow();
+      await new Promise(r => other.addEventListener("load", r, { once: true }));
+      await new Promise(r => setTimeout(r, 1500));
+      other.focus();
+      await new Promise(r => setTimeout(r, 800));
+      const tabs = document.getElementById("TabsToolbar");
+      const result = {
+        inactive: tabs.matches(":-moz-window-inactive"),
+        opacity: getComputedStyle(tabs).opacity,
+        tab: getComputedStyle(gBrowser.selectedTab.querySelector(".tab-background")).backgroundColor,
+        toolbar: getComputedStyle(document.getElementById("nav-bar")).backgroundColor,
+      };
+      other.close();
+      await new Promise(r => setTimeout(r, 500));
+      return JSON.stringify(result);
+    })()`)
+  );
+  check(
+    'in an inactive window the selected tab keeps the toolbar color',
+    inactive.inactive && inactive.opacity === '1' && inactive.tab === inactive.toolbar,
+    inactive
+  );
 
   // التنبيه: Firefox أحدث، وبعد ما يتقفل مايرجعش لنفس النسخة.
   const notice = JSON.parse(

@@ -22,7 +22,7 @@ function host() {
   let failFile = null;
   const picker = { init() {}, appendFilters() {}, file: { path: 'picked.png' }, open(done) { done(0); } };
   const win = {
-    browsingContext: {}, Blob,
+    browsingContext: {}, Blob, matchMedia: () => ({ matches: false }),
     async createImageBitmap() { return { width: 500, height: 400, close() {} }; },
     document: { createElementNS() { return { getContext() { return { drawImage() {} }; }, toBlob(done, mime) { done(new Blob(['normalized image'], { type: mime })); } }; } },
   };
@@ -57,6 +57,7 @@ function host() {
   return {
     files,
     theme: () => JSON.parse(stored),
+    store: value => { stored = JSON.stringify(value); },
     fail: file => { failFile = file; },
     request: (type, payload = {}, from = browser) => handle({ type, payload }, from).then(result => JSON.parse(JSON.stringify(result))),
   };
@@ -184,4 +185,24 @@ test('invalid home preset dimensions and widget fields cannot reach storage', as
   assert.deepEqual(h.files, before);
   const result = await h.request('homePresets.save', { preset: { name: 'Safe', widgets: [{ id: 'search', type: 'search', x: 0, y: 0, w: 12, h: 1, settings: { simple: true, css: 'body{}' } }], home: {} } });
   assert.deepEqual(result.presets.at(-1).widgets[0].settings, { simple: true });
+});
+
+test('the widget look is a fixed choice: saved, dropped when classic, refused when unknown', async () => {
+  const h = host();
+  for (const look of ['house', 'poster', 'gadgets']) {
+    await h.request('theme.set', { theme: { ...theme, look } });
+    assert.equal(h.theme().look, look);
+  }
+  await h.request('theme.set', { theme: { ...theme, look: 'classic' } });
+  assert.equal('look' in h.theme(), false);
+  await assert.rejects(h.request('theme.set', { theme: { ...theme, look: 'url(evil)' } }), /look/);
+  assert.equal('look' in h.theme(), false);
+});
+
+test('a look from a newer Kivo falls back to classic without losing the rest of the theme', async () => {
+  const h = host();
+  h.store({ ...theme, look: 'space-station' });
+  const { theme: read } = await h.request('theme.get');
+  assert.equal('look' in read, false);
+  assert.equal(read.accent, theme.accent);
 });

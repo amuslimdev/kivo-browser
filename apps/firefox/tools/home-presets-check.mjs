@@ -46,7 +46,7 @@ try {
   page = (await kivo.send('browsingContext.getTree', {})).contexts.findLast(context => context.url.startsWith(addon))?.context;
   await ui('document.querySelector(".presets-button").click(); "ok"');
   await sleep(700);
-  check('gallery shows saved and built-in presets', await ui('document.querySelectorAll(".preset-card").length === 11'));
+  check('gallery shows saved and built-in presets', await ui('document.querySelectorAll(".preset-card").length === 12'));
   await ui('[...document.querySelectorAll(".preset-card")].find(card => card.querySelector("h3").textContent.trim() === "Chrome style").querySelector("button").click(); "ok"');
   check('selecting a preset does not change the saved layout', JSON.stringify((await request('widgets.get')).widgets) === JSON.stringify(widgets));
   await ui('document.querySelector(".use-preset").click(); "ok"');

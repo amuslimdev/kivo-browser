@@ -54,7 +54,7 @@ apps/firefox/
 - **G5**: `node apps\firefox\tools\pages-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. شكل الإعدادات والقوايم، و Ctrl+J، وصفحات History و Downloads بتاعة Kivo بالبيانات والمسح، وصور.
 - **التحميلات بعد القفل**: `node apps\firefox\tools\downloads-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. تحميلات حقيقية من سيرفر محلي، وبعدين Kivo بيتقفل ويتفتح، وصفحة Downloads بتعرضها بحالتها (خلص، واتمسح، وفشل، ومحظور). وكل زرار على تحميل قديم، والمسح بيفضل بعد القفل. فتح الملف والفولدر متبدلين بواحد بيسجل، فمفيش برنامج ولا نافذة بتظهر.
 - **widgets الشغل اليومي**: `node apps\firefox\tools\widgets-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. كمّل من مكانك (تابات بتتقفل من سيرفر محلي وبترجع من الـ widget، في نفس التاب أو تاب جديد)، وفولدر bookmarks تجريبي، وقايمة المهام والتحقق منها، والـ workspaces والتحميلات، والطقس والعملات والأخبار من نفس السيرفر (prefs `kivo.widgets.weatherUrl` و `kivo.widgets.ratesUrls`)، ووضوح "New workspace" في workspace فاتحة وغامقة، وصور.
-- **Kivo يومي**: `node apps\firefox\tools\daily-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. لينك من برنامج تاني (بمحرك وهمي جنب نسخة من `Kivo.exe`، فمفيش Kivo حقيقي بيفتح)، و "Make Default"، وتنبيه التحديث، و Widevine، والـ Sync الاختياري.
+- **Kivo يومي**: `node apps\firefox\tools\daily-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. لينك من برنامج تاني (بمحرك وهمي جنب نسخة من `Kivo.exe`، فمفيش Kivo حقيقي بيفتح)، و "Make Default"، وشريط القوايم (Alt) بارتفاع 32px، والتاب المختار في النافذة اللي مش active، وتنبيه التحديث، و Widevine، والـ Sync الاختياري.
 - **التحديثات (G6)**: `node apps\firefox\tools\updates-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. `Kivo.exe` بمفتاح تجربة ومحرك وهمي (التركيب، والـ zip المتلعّب فيه، والنسخة الأقدم، و Kivo مفتوح، و `--kivo-restart`)، و Kivo headless بيحمّل من سيرفر محلي. Kivo المتثبت وفولدر تحديثاته مابيتلمسوش (`kivo-bidi` بيحط `kivo.update.url` فاضي و `KIVO_UPDATES_DIR` مؤقت لكل الاختبارات).
 - **Safe Browsing**: `node apps\firefox\tools\safebrowsing-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. على الإنترنت بجد: النسخة فيها مفتاح، و Google بتقبله وبتبعت القوايم، وصفحات الاختبار بتاعة Google (`testsafebrowsing.appspot.com`) بتتحجب، وصفحة الحجب بتقول إن التحذير من Google Safe Browsing، وموقع عادي بيفتح. المفتاح نفسه مابيتطبعش.
 - **الـ workspaces (G4)**: `node apps\firefox\tools\workspaces-check.mjs --kivo <Kivo.exe متغلف> --out <فولدر>`. بيفتح Kivo كذا مرة على profiles مؤقتة (بتتمسح في الآخر)، عشان يتأكد إن التابات بترجع بعد ما Kivo يتقفل (`kivo-bidi` بيقفله زي الولد، `quit()`)، وإن الـ workspaces بترجع من `workspaces.json.bak` لو الملف اتصفّر زي ما بيحصل لما الجهاز يقفل فجأة، وإن crash بيرجّع Firefox لـ session أقدم مابيرجّعش تابات الـ workspace القديمة (التشغيلة دي بـ `remote.prefs.recommended: false`، عشان الـ remote agent بيقفل ترجيع الـ session بعد crash). وبيصوّر القايمة مترسومة من الـ layout بتاعها (`PANEL_SHOT`).
@@ -120,6 +120,37 @@ Kivo بيقول لوحده لما فيه Firefox أحدث (تنبيه فوق ا�
 - Kivo بيقرا `kivo.update.url` (آخر release) كل 6 ساعات، وبينزّل في `%LOCALAPPDATA%\Kivo\updates`، و `Kivo.exe` بيركّب وهو بيفتح، و `update.log` في نفس الفولدر بيقول اللي حصل.
 - الـ repo العام فيه `public/README.md` و `public/LICENSE` فوق، و `apps/firefox` من نفس الـ commit. و `-Publish` بيرفض لو `apps/firefox` فيه تعديلات مش متسجلة.
 - **مفتاح Safe Browsing**: مفتاح Kivo من Google Cloud، مقفول على Safe Browsing API بس. الـ `mozconfig` بيقراه وقت البناء من `%USERPROFILE%\.kivo-release\safebrowsing.key` (أو `KIVO_SAFEBROWSING_KEYFILE`)، وفي GitHub Actions الـ workflow بيكتب الملف ده من secret `KIVO_SAFEBROWSING_KEY`. من غيره Kivo بيتبني عادي من غير Safe Browsing، و `package.ps1` بيقول كده، و `release.ps1 -Publish` بيرفض. المفتاح بيبقى جوه البرنامج (`AppConstants` في `omni.ja`)، زي مفتاح Mozilla جوه Firefox، بس عمره ما بيدخل الـ repo.
+
+## الماك (5 ديسمبر 2026)
+
+نفس كود Kivo ونفس `firefox.lock` و `patches/`، بسكريبتات في `tools/mac` (bash). سكريبتات Windows زي ما هي. النسخة للجهاز ده بس: Intel، وتوقيع محلي (ad-hoc) من غير حساب Apple، ومن غير تحديث تلقائي.
+
+- **أول مرة**: Python 3.10 أو أحدث (python.org؛ بتاع macOS 3.9)، و Xcode. الكود والأدوات في `~/kivo-src` على APFS، لأن الـ repo على exFAT ومافيهوش symlinks (`KIVO_SRC` بيغيّر المكان).
+
+  ```bash
+  apps/firefox/tools/mac/sync.sh       # Firefox بالنسخة اللي في الـ lock، و mach bootstrap أول مرة، و web/ui
+  apps/firefox/tools/mac/mach.sh build
+  apps/firefox/tools/mac/package.sh    # ~/kivo-src/out/Kivo.app
+  apps/firefox/tools/mac/install.sh    # /Applications/Kivo.app (Kivo لازم يكون مقفول)
+  ```
+
+- **Firefox جديد**: `apps/firefox/tools/mac/update.sh` (sync --update و build و package و install). و `--no-update` بعد تعديل في كود Kivo.
+- **web/ui**: بيتبني من نسخة في `~/kivo-src/web`، عشان `node_modules` اللي في الـ repo بتاعة Windows. و node من الـ bootstrap، و pnpm بنسخة `web/package.json`.
+- **الأيقونة**: `swift apps/firefox/tools/mac/make-icons.swift` بيعمل `branding/kivo-mac` (مالك على مربع macOS المدوّر، `firefox.icns` و `Assets.car`)، و `sync.sh` بيحطهم في `branding/kivo`. macOS 26 بيحط أي أيقونة مش بالشكل ده جوه مربع رمادي.
+- **هوية Kivo**: `Contents/MacOS/Kivo` (`tools/mac/launcher.c`) هو الـ executable بتاع الـ bundle: بيحط `XUL_APP_FILE` على `Resources/browser/application.ini` بتاع Kivo ويبقى هو المحرك (`firefox`) بـ `execv`. البيانات في `~/Library/Application Support/Kivo`، والـ bundle id `org.mozilla.kivo` من الـ branding.
+- **Safe Browsing**: الـ `mozconfig` بيقرا `~/.kivo-release/safebrowsing.key`، و `package.sh` بيقول on أو off.
+- **اللي على Windows بس**: الـ taskbar والـ jump list (`KivoTaskbar` بيقف لوحده)، و "Make Default" بالـ registry (على الماك بتاع Firefox، و macOS بيسأل)، وتحديثات الـ release (zip و `Kivo.exe`).
+
+## Kivo على حساب Mozilla (6 ديسمبر 2026)
+
+engine اسمه `kivo` جوه Firefox Sync (`kivo/KivoSync.sys.mjs`، والبيانات في `kivo/KivoSyncData.sys.mjs`، و patch على `services/sync/modules/service.sys.mjs` بيسجله). شغال لوحده مع الـ Sync، ومالوش checkbox.
+
+- **profile واحد داخل بالحساب بيعمل sync لكل الـ profiles**: الشكل (الثيم والأفاتار والخلفية)، و Kivo Home (`widgets.json` و `start.json` و `home-presets.json`)، والـ sidebar، والـ workspaces بتاباتها. profile موجود على جهاز ومش على التاني بيتعمل هناك، ومابيتمسحش أبدًا. البوكماركس والباسوردات والسجل بتاعة الـ profiles التانية مش معاه (كانوا هيتلخبطوا مع بتوع الحساب).
+- **profile مش مفتوح**: اللي جاي له بيستنى في `kivo/sync-inbox.json` بتاعه لحد ما يفتح. وتغييراته بتطلع لما الـ profile اللي داخل بالحساب يفتح.
+- **امتى**: بعد التشغيل بـ 5 ثواني، وبعد أي تغيير بـ 20 ثانية، وقبل القفل (لحد 6 ثواني)، وكل sync عادي.
+- **دايمًا شغال**: Firefox بيقفل أي engine مش في `meta/global` بتاع الحساب على إنه "اتقفل من جهاز تاني"، فأول sync على حساب قديم كان بيكتب `services.sync.engine.kivo=false` ومابيرجعش. `KivoSyncData` بيرجّعه عند التشغيل وقبل كل sync (`weave:service:sync:start`)، وبيعلّمه `engineStatusChanged.kivo` زي ما الإعدادات بتعمل، فـ Firefox بيضيفه للحساب.
+- **في قايمة الـ profile**: Sync now بيفضل في القايمة، وبيقول "Syncing…"، وبعدين "All synced, just now"، أو إنه ماتمّش ولّا إنك offline. ولما تفتحها بتقول آخر sync امتى.
+- **اختبار من غير سيرفر**: `node apps/firefox/tools/sync-check.mjs <Kivo متغلف>` (19 اختبار، منهم الـ engine يفضل شغال مع حساب قديم). الـ sync الحقيقي محتاج الحساب على الجهازين.
 
 ## الرخصة
 

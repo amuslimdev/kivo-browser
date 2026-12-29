@@ -9,7 +9,8 @@ mk_add_options AUTOCLOBBER=1
 # مفتاح Safe Browsing بتاع Kivo من Google (قوايم المواقع المزيفة والخبيثة). Firefox بيحطه في AppConstants وقت البناء.
 # الملف برا الـ repo: على الجهاز %USERPROFILE%\.kivo-release\safebrowsing.key، وفي GitHub Actions الـ workflow بيكتبه
 # من secret. من غيره Kivo بيتبني عادي بس من غير Safe Browsing، و release.ps1 بيرفض ينشره.
-_kivo_safebrowsing_key="${KIVO_SAFEBROWSING_KEYFILE:-$USERPROFILE/.kivo-release/safebrowsing.key}"
+# على الماك مفيش USERPROFILE، فالملف في ~/.kivo-release/safebrowsing.key.
+_kivo_safebrowsing_key="${KIVO_SAFEBROWSING_KEYFILE:-${USERPROFILE:-$HOME}/.kivo-release/safebrowsing.key}"
 if [ -f "$_kivo_safebrowsing_key" ]; then
   ac_add_options --with-google-safebrowsing-api-keyfile="$_kivo_safebrowsing_key"
 fi

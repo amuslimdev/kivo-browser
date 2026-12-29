@@ -58,7 +58,7 @@
   border-radius: 6px;
   background: var(--kivo-ws-color);
   color: var(--kivo-ws-ink, #fff);
-  font: 700 11px/1 var(--kivo-font, "Segoe UI"), sans-serif;
+  font: 700 11px/1 var(--kivo-font, "Segoe UI"), system-ui, sans-serif;
 
   /* في الزرار: الهيدر بنفس اللون (KivoTheme)، فحلقة بلون الكلام عشان تبان. */
   .kivo-ws-button > &:not(:empty) {
@@ -75,7 +75,7 @@
 
 .kivo-ws-label {
   overflow: hidden;
-  font-family: var(--kivo-font, "Segoe UI"), sans-serif;
+  font-family: var(--kivo-font, "Segoe UI"), system-ui, sans-serif;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -94,7 +94,7 @@
   gap: 8px;
   width: 320px;
   padding: 12px;
-  font-family: var(--kivo-font, "Segoe UI"), sans-serif;
+  font-family: var(--kivo-font, "Segoe UI"), system-ui, sans-serif;
   font-size: 13px;
 
   button {
@@ -282,7 +282,7 @@
     border-radius: 50%;
     background: var(--arrowpanel-background, Canvas);
     color: var(--arrowpanel-color, CanvasText);
-    font: 700 12px/1 "Segoe UI", sans-serif;
+    font: 700 12px/1 "Segoe UI", system-ui, sans-serif;
   }
 
   &[aria-pressed="true"] {

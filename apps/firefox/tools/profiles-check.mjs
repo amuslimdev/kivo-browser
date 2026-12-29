@@ -227,6 +227,77 @@ try {
     signed.buttonInk === signed.onAccent && !signed.overlaps.includes(true) && signed.emailFits,
     { buttonInk: signed.buttonInk, onAccent: signed.onAccent, overlaps: signed.overlaps, emailFits: signed.emailFits });
 
+  // Sync now: القايمة بتفضل مفتوحة، وبتقول إنه بيعمل sync، وبعدين إن كله متزامن أو إنه ماتمّش. الـ sync متقلّد
+  // (gSync.doSync وأحداث weave:service:sync)، لأن الحقيقي محتاج حساب.
+  const syncNow = JSON.parse(
+    await kivo.evaluate(`(async () => {
+      const { UIState } = ChromeUtils.importESModule("resource://services-sync/UIState.sys.mjs");
+      const { KivoProfileMenu } = ChromeUtils.importESModule("moz-src:///browser/components/kivo/KivoProfileMenu.sys.mjs");
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const real = UIState.get;
+      const realDoSync = gSync.doSync;
+      let state = { status: UIState.STATUS_SIGNED_IN, email: "laila@example.com", syncing: false, lastSync: new Date(Date.now() - 3 * 3600e3) };
+      UIState.get = () => ({ ...state });
+      let asked = 0;
+      gSync.doSync = () => { asked++; };
+      const panel = document.getElementById("kivo-profile-panel");
+      const read = () => {
+        const status = panel.querySelector(".kivo-pm-sync-status");
+        const button = panel.querySelector(".kivo-pm-sync-now");
+        return {
+          open: panel.state,
+          status: status?.textContent ?? null,
+          kind: status?.getAttribute("state") ?? null,
+          button: button?.textContent,
+          busy: button?.getAttribute("aria-disabled") === "true",
+          spinning: panel.querySelector(".kivo-pm-sync")?.hasAttribute("syncing"),
+          focused: document.activeElement?.dataset?.action ?? null,
+        };
+      };
+      try {
+        await KivoProfileMenu.togglePanel(window, document.querySelector("#kivo-profile-button .kivo-pm-button"));
+        await wait(600);
+        const before = read();
+        panel.querySelector(".kivo-pm-sync-now").focus();
+        panel.querySelector(".kivo-pm-sync-now").click();
+        await wait(300);
+        const clicked = read();
+        panel.querySelector(".kivo-pm-sync-now").click();
+        await wait(100);
+        state = { ...state, syncing: true };
+        Services.obs.notifyObservers(null, "sync-ui-state:update");
+        await wait(200);
+        const syncing = read();
+        state = { ...state, syncing: false, lastSync: new Date() };
+        Services.obs.notifyObservers(null, "weave:service:sync:finish");
+        await wait(300);
+        const done = read();
+        const shotUrl = ${WINDOW_SHOT};
+        const draw = ${PANEL_SHOT};
+        const shot = await draw(panel, shotUrl);
+        Services.obs.notifyObservers(null, "weave:service:sync:error");
+        await wait(300);
+        const failed = read();
+        panel.hidePopup();
+        return JSON.stringify({ before, clicked, syncing, done, failed, asked, shot });
+      } finally {
+        UIState.get = real;
+        gSync.doSync = realDoSync;
+      }
+    })()`)
+  );
+  writeFileSync(join(args.out, 'profiles-menu-sync-now.png'), Buffer.from(syncNow.shot.slice(syncNow.shot.indexOf(',') + 1), 'base64'));
+  delete syncNow.shot;
+  check('Sync now: before, the menu says when it last synced', syncNow.before.status === 'Last synced 3 hours ago' && syncNow.before.button === 'Sync now', syncNow.before);
+  check('Sync now keeps the menu open and says Syncing…, once',
+    syncNow.clicked.open === 'open' && syncNow.clicked.status === 'Syncing…' && syncNow.clicked.busy && syncNow.clicked.spinning &&
+      syncNow.syncing.busy && syncNow.asked === 1 && syncNow.clicked.focused === 'sync-now',
+    { clicked: syncNow.clicked, syncing: syncNow.syncing, asked: syncNow.asked });
+  check('Sync now: when it finishes, "All synced, just now"',
+    syncNow.done.open === 'open' && syncNow.done.status === 'All synced, just now' && syncNow.done.kind === 'ok' && syncNow.done.button === 'Sync now' && !syncNow.done.busy && !syncNow.done.spinning,
+    syncNow.done);
+  check('Sync now: when it fails, the menu says so', syncNow.failed.kind === 'problem' && /sync/i.test(syncNow.failed.status ?? ''), syncNow.failed);
+
   // الإعدادات: قسم الـ Sync بتاع Firefox رجع (كان متخفي لما الحساب كان مقفول).
   await kivo.evaluate(`gBrowser.selectedTab = gBrowser.addTrustedTab("about:preferences"); "ok"`);
   await sleep(3500);
